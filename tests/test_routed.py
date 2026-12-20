@@ -10,6 +10,7 @@ from PIL import Image
 from withoutbg.routed import (
     RoutedPipeline,
     fit_max_size,
+    graph_inputs,
     resize_bilinear,
     validate_sidecar,
 )
@@ -214,6 +215,18 @@ def test_large_images_fit_max_size_and_matte_keeps_original_size(bundle):
     assert fit_max_size(Image.new("RGB", (200, 50)), 64, 64).size == (64, 16)
     assert fit_max_size(Image.new("RGB", (50, 200)), 64, 64).size == (16, 64)
     assert fit_max_size(Image.new("RGB", (30, 20)), 64, 64).size == (30, 20)
+
+
+@pytest.mark.parametrize("height", [3, 4, 8, 9])
+def test_bilinear_feed_preserves_channels_and_layout(height):
+    rgb = np.arange(height * 9 * 3, dtype=np.float32).reshape(height, 9, 3) / 255
+    spec = {"inputs": {"rgb": {"size": 4, **BILINEAR}}}
+
+    feed = graph_inputs(rgb, spec)["rgb"]
+
+    expected = resize_bilinear(rgb.transpose(2, 0, 1).copy(), 4, 4)
+    np.testing.assert_array_equal(feed, expected[None])
+    assert feed.dtype == np.float32 and feed.flags.c_contiguous
 
 
 def test_resize_bilinear_matches_torch_half_pixel_centers():

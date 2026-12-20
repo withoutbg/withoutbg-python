@@ -134,9 +134,12 @@ def graph_inputs(
         if spec["interpolation"] == "bicubic" and spec["antialias"]:
             x = resize_bicubic_antialias(rgb, size)
         elif spec["interpolation"] == "bilinear" and not spec["antialias"]:
-            x = resize_bilinear(
-                np.ascontiguousarray(rgb.transpose(2, 0, 1)), size, size
-            )
+            chw = rgb.transpose(2, 0, 1)
+            # Each output pixel samples a 2x2 block. Keep the contiguous
+            # copy when neighboring blocks overlap.
+            if min(rgb.shape[:2]) < 2 * size:
+                chw = np.ascontiguousarray(chw)
+            x = resize_bilinear(chw, size, size)
         else:
             raise ValueError(f"Unsupported resize for {name}: {spec}")
         feeds[name] = np.ascontiguousarray(x[None], dtype=np.float32)
